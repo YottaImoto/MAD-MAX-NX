@@ -22,7 +22,7 @@ The PlayStation 4 release of **Mad Max** (`CUSA00054`, v1.04), statically lifted
 > **No game data, lifted code, compiled NRO/NSP, or shader packs are included.** You must supply your own legally obtained PS4 copy of *Mad Max* (`CUSA00054`, v1.04) and build everything from it yourself.
 
 > [!WARNING]
-> **Work in progress.** The opening sequence, cutscenes, and early Wasteland gameplay run on real Switch hardware with full-distance sun lighting and clean audio, but shaders are still being collected across later areas and some visual glitches and debug logs remain. See [`portlog.md`](portlog.md) for the full run-by-run engineering journal.
+> **Work in progress.** The opening sequence, cutscenes, and early Wasteland gameplay run on real Switch hardware with full-distance sun lighting and clean audio, but shaders are still being collected across later areas and some visual glitches and debug logs remain. See [`docs/portlog.md`](docs/portlog.md) for the full run-by-run engineering journal.
 
 ## ✨ Features
 
@@ -80,7 +80,7 @@ Measured on real Nintendo Switch hardware (Mariko, `emuMMC`, `hoc.kip`), `960×5
 | [`port/games/madmax/`](port/games/madmax/) | Mad Max game module (`game.env`, `mad-max-nx.toml`, `natives/madmax.c`, `prx_registry.c`, `shaders.c`) |
 | [`port/tools/`](port/tools/) | WSL/Docker Switch build scripts (`build_wsl.sh`, `link_wsl.sh`, `build_shader_pack_wsl.sh`), shader packer (`tools/shaders/pack.cpp`), and forwarder helpers |
 | [`tools-rs/`](tools-rs/) | Native Rust CLI (`mmnx-tool`): FPKG extractor, `.tab`/`.arc`/`SARC`/`DDSX` inspector, PlayGo packager, empty shader pack generator, and `fix-dksh` Maxwell SASS rescheduler |
-| [`portlog.md`](portlog.md) | Detailed run-by-run porting journal (Runs 1–21, telemetry, bug root causes, and roadmap) |
+| [`docs/portlog.md`](docs/portlog.md) | Detailed run-by-run porting journal (Runs 1–21, telemetry, bug root causes, and roadmap) |
 
 ## 🛠️ Building
 
