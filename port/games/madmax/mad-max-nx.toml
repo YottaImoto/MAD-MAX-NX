@@ -1,0 +1,12 @@
+[game]
+buttons = "nintendo"
+
+[picture]
+frame_limit = 30
+scene_height = 540
+upscaler = 2
+
+[debug]
+journal_direct = false
+trace_files = false
+heartbeat_seconds = 3

@@ -1,0 +1,58 @@
+c68000 c8a600 jobs, locks, fibers
+ca0000 cce000 the file library, its end of a read is a flag beside a count
+a48000 a4c000 what the game wraps around it
+83a000 842000 the movie player and its thread
+14150 14151 no name, a count and an array in one object
+52370 52371 process-explosion.cpp, a count and an array in one object
+1ad100 1ad101 dismemberment.cpp, a count and an array in one object
+1ade60 1ade61 dismemberment.cpp, a count and an array in one object
+1ae060 1ae061 dismemberment.cpp, a count and an array in one object
+1ae520 1ae521 dismemberment.cpp, a count and an array in one object
+1aed00 1aed01 dismemberment.cpp, a count and an array in one object
+1aefd0 1aefd1 dismemberment.cpp, a count and an array in one object
+1af5d0 1af5d1 dismemberment.cpp, a count and an array in one object
+1ffe00 1ffe01 threat-group.cpp, a count and an array in one object
+1fffe0 1fffe1 threat-group.cpp, a count and an array in one object
+2001f0 2001f1 threat-group.cpp, a count and an array in one object
+2003e0 2003e1 threat-group.cpp, a count and an array in one object
+200510 200511 threat-group.cpp, a count and an array in one object
+200760 200761 threat-group.cpp, a count and an array in one object
+200bc0 200bc1 threat-group.cpp, a count and an array in one object
+200e90 200e91 threat-group.cpp, a count and an array in one object
+383ed0 383ed1 net-player-tracker.cpp, a count and an array in one object
+384f00 384f01 net-player-tracker.cpp, a count and an array in one object
+389980 389981 net-player-tracker.cpp, a count and an array in one object
+38a0e0 38a0e1 net-player-tracker.cpp, a count and an array in one object
+3eee00 3eee01 net-game-manager.cpp, a count and an array in one object
+3efa90 3efa91 net-game-manager.cpp, a count and an array in one object
+3f7b00 3f7b01 net-game-manager.cpp, a count and an array in one object
+4efde0 4efde1 no name, a count and an array in one object
+516190 516191 no name, a count and an array in one object
+6f8180 6f8181 nd-actor-viewer.cpp, a count and an array in one object
+719040 719041 arm.cpp, a count and an array in one object
+744080 744081 no name, a count and an array in one object
+744840 744841 no name, a count and an array in one object
+7a9990 7a9991 nd-prop-control.cpp, a count and an array in one object
+7a9e30 7a9e31 nd-prop-control.cpp, a count and an array in one object
+7b52a0 7b52a1 id-group.cpp, a count and an array in one object
+833210 833211 no name, a count and an array in one object
+8a1de0 8a1de1 platform-control.cpp, a count and an array in one object
+8c8630 8c8631 particle.cpp, a count and an array in one object
+8caa90 8caa91 particle.cpp, a count and an array in one object
+8cb3e0 8cb3e1 particle.cpp, a count and an array in one object
+8d2b50 8d2b51 jointed-body.cpp, a count and an array in one object
+8d6840 8d6841 jointed-body.cpp, a count and an array in one object
+8d7160 8d7161 jointed-body.cpp, a count and an array in one object
+8d77e0 8d77e1 jointed-body.cpp, a count and an array in one object
+921c80 921c81 composite-body.cpp, a count and an array in one object
+9385d0 9385d1 no name, a count and an array in one object
+938c00 938c01 no name, a count and an array in one object
+940ac0 940ac1 ragdoll.cpp, a count and an array in one object
+942d30 942d31 ragdoll.cpp, a count and an array in one object
+944430 944431 ragdoll.cpp, a count and an array in one object
+944790 944791 ragdoll.cpp, a count and an array in one object
+945db0 945db1 ragdoll.cpp, a count and an array in one object
+946a70 946a71 rigid-body-destruction.cpp, a count and an array in one object
+958770 958771 nd-cutscene.cpp, a count and an array in one object
+a7a3d0 a7a3d1 process-mgr.cpp, a count and an array in one object
+a7a540 a7a541 process-mgr.cpp, a count and an array in one object

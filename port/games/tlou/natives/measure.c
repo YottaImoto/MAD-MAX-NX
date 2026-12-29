@@ -1,0 +1,77 @@
+#include "../../../base/runtime/measure.h"
+#include "cloth.h"
+#include "sizes.h"
+
+enum { ROOM = 1, MENU = 2, STREET = 4, SIZES = 8, ROAD = 16, CITY = 32, CITY_LIVE = 64, RIDE = 128, MOVING = ROOM | MENU, EVERYWHERE = MOVING | STREET, STILL = CITY | RIDE };
+enum { STILL_ROUNDS = 6, LIVE_ROUNDS = 18 };
+
+const MeasurePlace measure_places[] = {
+    {"room", "nosave task home-hom-house-daughter-room", "", "scene", 20, .mark = ROOM},
+    {"menu", "nosave", "6-40/5:options", "boot", 60, .mark = MENU},
+    {"street", "nosave task home-hom-town-run-start", "scene+8:options", "scene", 28, .mark = STREET},
+    {"road", "nosave task home-hom-road-suburbs-start", "scene+80:options", "scene", 100, .mark = ROAD},
+    {"sizes-room", "nosave task home-hom-house-daughter-room", "", "scene", 20, .mark = SIZES},
+    {"sizes-street", "nosave task home-hom-town-run-start", "scene+8:options", "scene", 28, .mark = SIZES},
+    {"sizes-road", "nosave task home-hom-road-suburbs-start", "scene+80:options", "scene", 100, .mark = SIZES},
+    {"city", "nosave task home-hom-town-run-start", "scene+8:options,live+1:options", "scene", 28, .mark = CITY, .rounds = STILL_ROUNDS, .next = "city-live"},
+    {"city-live", "nosave task home-hom-town-run-start", "", "live", 10, .mark = CITY_LIVE, .rounds = LIVE_ROUNDS},
+    {"ride", "nosave task home-hom-road-suburbs-start", "scene+80:options", "scene", 100, .mark = RIDE, .rounds = STILL_ROUNDS},
+};
+const u32 measure_place_count = sizeof measure_places / sizeof *measure_places;
+
+const MeasuredSetting measured_settings[] = {
+    {SET_EXTRA_WORK, "0", {"3000"}, NULL, .places = EVERYWHERE | ROAD | STILL | CITY_LIVE | NO_PICTURE},
+    {SET_SHADOWS, "1", {"2", "3"}, sizes_changed, .places = EVERYWHERE | ROAD},
+    {SET_DENSITY, "1", {"2"}, NULL, .places = STREET | ROAD},
+    {SET_DETAILS, "1", {"2", "3"}, cloth_changed, .places = EVERYWHERE | ROAD},
+    {SET_ANTIALIASING, "1", {"2", "0"}, NULL, .places = EVERYWHERE | ROAD},
+    {SET_CROWD, "0", {"30"}, NULL, .places = WHOLE_STREET},
+    {SET_LATE_PEOPLE, "0", {"1"}, NULL, .places = WHOLE_STREET},
+    {SET_IDLE_SLEEP, "1", {"0"}, NULL, .places = EVERYWHERE | ROAD | CITY_LIVE | NO_PICTURE, .group = "locks"},
+    {SET_SKIP_UNREAD, "1", {"0"}, NULL, .places = EVERYWHERE | STILL | NO_PICTURE, .group = "passes"},
+    {SET_JOINED_DEPTH, "1", {"0"}, NULL, .places = ROOM | STREET | ROAD | STILL | NO_PICTURE},
+    {SET_JOINED_PEOPLE, "1", {"0"}, NULL, .places = ROOM | STREET | ROAD | STILL | NO_PICTURE},
+    {SET_STILL_LAMPS, "1", {"0"}, NULL, .places = EVERYWHERE | ROAD | RIDE | STILL | CITY_LIVE | NO_PICTURE},
+    {SET_SKIP_ASIDE, "1", {"0"}, NULL, .places = STREET | ROAD | STILL | CITY_LIVE | NO_PICTURE},
+    {SET_SKIP_MIRROR, "1", {"0"}, NULL, .places = ROOM | ROAD | RIDE | NO_PICTURE},
+    {SET_SKIP_UNSEEN, "1", {"0"}, NULL, .places = EVERYWHERE | ROAD | RIDE | CITY_LIVE | NO_PICTURE, .group = "unseen"},
+    {SET_SHORT_LISTS, "1", {"0"}, NULL, .places = RIDE | CITY_LIVE | NO_PICTURE, .group = "unseen"},
+    {SET_FAST_LIGHT, "1", {"0"}, NULL, .places = STREET | ROAD | CITY_LIVE | NO_PICTURE},
+    {SET_KEEP_OWNERS, "1", {"0"}, NULL, .places = EVERYWHERE | ROAD | CITY_LIVE | NO_PICTURE, .group = "locks"},
+    {SET_LOCK_LOOKS_NS, "3000", {"10000", "0"}, NULL, .places = EVERYWHERE | ROAD | CITY_LIVE | NO_PICTURE, .group = "locks"},
+    {SET_FAST_CONSTANTS, "1", {"0"}, NULL, .places = EVERYWHERE | ROAD | STILL | NO_PICTURE},
+    {SET_FAST_PITCH, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "sound"},
+    {SET_CHANGED_VOICES, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "sound"},
+    {SET_QUIET_EFFECTS, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "sound"},
+    {SET_JOINED_FILTERS, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "sound"},
+    {SET_QUIET_CROWD, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "sound"},
+    {SET_SOUND_KEPT_MB, "32", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "sound"},
+    {SET_LATE_MUFFLING, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "sound"},
+    {SET_LATE_UNSEEN, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "people"},
+    {SET_LATE_AWAY, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "people"},
+    {SET_LIGHT_GATE, "1", {"0"}, NULL, .places = STREET | ROAD | CITY_LIVE | NO_PICTURE, .group = "locks"},
+    {SET_FAST_JOINTS, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "people"},
+    {SET_LATE_GROUND, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "people"},
+    {SET_LATE_DUST, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "meshes and dust"},
+    {SET_LATE_SKINNING, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "meshes and dust"},
+    {SET_LATE_SOONER, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "meshes and dust", .warm_seconds = 4},
+    {SET_LATE_CLOTH, "1", {"0"}, NULL, .places = CITY_LIVE | NO_PICTURE, .group = "meshes and dust"},
+    {SET_BATCH_MS, "1", {"4", "8"}, NULL, .places = STREET | ROAD | NO_PICTURE},
+    {SET_CLEAN_ONCE, "1", {"0"}, NULL, .places = STREET | ROAD | STILL | NO_PICTURE, .group = "cache"},
+    {SET_LIGHT_CACHE, "1", {"0"}, NULL, .places = STILL | NO_PICTURE, .group = "cache"},
+    {SET_REST_PICTURES, "1", {"0"}, NULL, .places = STREET | ROAD | STILL | NO_PICTURE, .group = "pictures"},
+    {SET_KEEP_IMAGES, "1", {"0"}, NULL, .places = STILL | NO_PICTURE, .group = "pictures"},
+    {SET_SHORT_COPIES, "1", {"0"}, NULL, .places = STREET | STILL | NO_PICTURE},
+    {SET_LIGHT_WAITS, "1", {"0"}, NULL, .places = STILL | NO_PICTURE},
+    {SET_NARROW_WAITS, "2", {"1", "0"}, NULL, .places = STREET | ROAD | STILL | CITY_LIVE | NO_PICTURE, .group = "waits"},
+    {SET_SKIP_FAR, "1", {"0"}, NULL, .places = STILL | NO_PICTURE, .group = "passes"},
+    {SET_SKIP_FILLS, "1", {"0"}, NULL, .places = STILL | NO_PICTURE, .group = "passes"},
+    {SET_SKIP_LAST_COPY, "1", {"0"}, NULL, .places = STILL | NO_PICTURE, .group = "passes"},
+    {SET_SKIP_EMPTY_EFFECTS, "1", {"0"}, NULL, .places = STILL | NO_PICTURE, .group = "passes"},
+    {SET_PLAIN_SHADOWS, "1", {"0"}, NULL, .places = STILL | NO_PICTURE},
+    {SET_FAST_COMPUTE, "1", {"0"}, NULL, .places = STILL | NO_PICTURE},
+    {SET_FAST_PIXELS, "1", {"0"}, NULL, .places = STILL | NO_PICTURE},
+    {SET_UPSCALER, "3", {"2", "1", "0"}, NULL, .places = SIZES},
+    {SET_SCENE_HEIGHT, "504", {"720", "648", "576", "540", "432"}, NULL, .places = SIZES},
+};
+const u32 measured_setting_count = sizeof measured_settings / sizeof *measured_settings;

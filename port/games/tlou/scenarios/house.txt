@@ -1,0 +1,1 @@
+6:options,12-300/3:cross,movie+3:options,movie+5:down,movie+7:down,movie+9:cross,movie+12:cross,movie+15:cross,scene+4-7:lx=0,scene+8-12:ly=0,scene+13-15:rx=0,scene+16-20:ly=0,scene+21-23:rx=255,scene+24-29:ly=0,scene+30-34:lx=255,scene+35-40:ly=255,scene+41-46:lx=0,scene+47-90:ly=0,scene+48-90/4:triangle

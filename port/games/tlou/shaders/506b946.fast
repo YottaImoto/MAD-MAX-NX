@@ -1,0 +1,51 @@
+#version 450
+
+layout(local_size_x = 1, local_size_y = 64, local_size_z = 1) in;
+
+layout(binding = 2, std140) uniform constants
+{
+    uvec4 data[9];
+} constants_1;
+
+layout(binding = 0, std430) readonly buffer ssbo_1_2
+{
+    float data[];
+} weights;
+
+layout(binding = 0) uniform writeonly image2D cs_img3;
+layout(binding = 0) uniform sampler2D _477;
+layout(binding = 1) uniform sampler2D _480;
+layout(binding = 2) uniform sampler2D _483;
+
+const int REACH = 12, LINE = 64;
+
+shared vec3 line[LINE + 2 * REACH + 1];
+
+void main()
+{
+    int lane = int(gl_LocalInvocationID.y), at = int(gl_WorkGroupID.y) * LINE + lane, across = int(gl_WorkGroupID.x);
+    int last = int(bitfieldExtract(constants_1.data[4u].z, 14, 14));
+    line[lane] = texelFetch(_477, ivec2(across, max(REACH, at) - REACH), 0).xyz;
+    if (lane <= 2 * REACH) line[LINE + lane] = texelFetch(_477, ivec2(across, min(last, at + LINE - REACH)), 0).xyz;
+    barrier();
+    if (at > last) return;
+    ivec2 here = ivec2(across, at);
+    float radius = min(float(REACH), max(texelFetch(_483, here, 0).x, texelFetch(_480, here >> 1, 0).x));
+    int steps = int(radius);
+    float least = 0.0;
+    if (steps > 0)
+    {
+        float nearer = weights.data[steps], further = weights.data[steps + 1];
+        least = (further - nearer) * fract(radius) + nearer;
+    }
+    int middle = lane + REACH;
+    float total = 1.0 - least;
+    vec3 color = total * line[middle];
+    for (int k = 1; k <= steps; ++k)
+    {
+        float weight = weights.data[k - 1] - least;
+        color = (line[middle - k] + line[middle + k]) * weight + color;
+        total = 2.0 * weight + total;
+    }
+    imageStore(cs_img3, here, vec4(color * (1.0 / total), 0.0));
+}
