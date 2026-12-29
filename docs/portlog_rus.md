@@ -1,5 +1,7 @@
 # Mad Max NX — журнал порта Mad Max (PS4) на Nintendo Switch
 
+*[English version (main)](portlog_eng.md)*
+
 Основа: статический рекомпилятор PS4 x86-64 → AArch64 + рендерер `deko3d` из https://github.com/LoLrD/tlou-nx (локальная рабочая копия в `D:\CODE\mad-max-nx\port`).
 Дополнительные заимствованные идеи: `dksh_fix` и планировщик Maxwell SASS `maxwell_schedule` из https://github.com/DevCrashDay/orbis_nx_ultimate_base (портированы на Rust в `D:\CODE\mad-max-nx\tools-rs`).
 Исходный дамп: `Mad Max` PS4 (`CUSA00054`, v1.04, PS4 SDK 2.50).
