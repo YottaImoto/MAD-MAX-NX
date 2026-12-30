@@ -174,6 +174,25 @@ std::string adapt(const std::string &source) {
             "vec3 safe_log2(vec3 x) { return log2(max(x, vec3(1.17549435e-38))); }\n"
             "vec4 safe_log2(vec4 x) { return log2(max(x, vec4(1.17549435e-38))); }\n");
     }
+    if (out.find("0.125 * (vec4(textureGrad(") != std::string::npos) {
+        size_t pos = 0;
+        while ((pos = out.find("0.125 * (vec4(textureGrad(", pos)) != std::string::npos) {
+            size_t end = out.find(';', pos);
+            if (end == std::string::npos) break;
+            std::string expr = out.substr(pos, end - pos);
+            static const std::regex tap_re("vec4\\(textureGrad\\([^;]+?\\), 0\\.0, 0\\.0, 0\\.0\\)\\.x");
+            std::vector<std::string> taps;
+            for (std::sregex_iterator it(expr.begin(), expr.end(), tap_re), fin; it != fin; ++it)
+                taps.push_back(it->str());
+            if (taps.size() == 8) {
+                std::string rep = "0.25 * ((" + taps[0] + " + " + taps[2] + ") + (" + taps[4] + " + " + taps[6] + "))";
+                out.replace(pos, end - pos, rep);
+                pos += rep.size();
+            } else {
+                pos = end;
+            }
+        }
+    }
     return out;
 }
 

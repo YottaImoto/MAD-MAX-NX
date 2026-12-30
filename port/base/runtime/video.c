@@ -102,6 +102,12 @@ bool video_screen(i32 index, Screen *out) {
     return true;
 }
 
+bool video_is_screen_address(u64 address) {
+    for (u32 k = 0; k < BUFFERS; ++k)
+        if (buffers[k] && buffers[k] == address) return true;
+    return false;
+}
+
 void video_start(void) {
     if (!host_thread_start(refresh, NULL, 256 << 10, "refresh", HOST_PRIORITY_GPU, HOST_ANY_CORE)) stop("cannot start the refresh thread");
 }

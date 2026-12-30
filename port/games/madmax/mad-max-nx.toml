@@ -4,9 +4,10 @@ buttons = "nintendo"
 [picture]
 frame_limit = 30
 scene_height = 540
-upscaler = 2
+upscaler = 3
 
 [debug]
+anisotropy = 4
 journal_direct = false
 trace_files = false
 heartbeat_seconds = 3

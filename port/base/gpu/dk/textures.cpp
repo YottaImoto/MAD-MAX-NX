@@ -417,6 +417,13 @@ void create(Image *image, bool depth) {
     about.format = image->format;
     about.dimensions[0] = shrink(surface.width, image->skipped);
     about.dimensions[1] = shrink(surface.height, image->skipped);
+    image->sharp_screen = !depth && option(SET_SHARP_SIGNS) && surface.levels == 1 && surface.layers == 1 && !surface.volume && surface.width < SCREEN_WIDTH && surface.height < SCREEN_HEIGHT && video_is_screen_address(image->address);
+    if (image->sharp_screen) {
+        image->is_screen = true;
+        about.dimensions[0] = SCREEN_WIDTH;
+        about.dimensions[1] = SCREEN_HEIGHT;
+        say("sharp_screen: allocated %ux%u DkImage for %ux%u swapchain at %#llx", SCREEN_WIDTH, SCREEN_HEIGHT, surface.width, surface.height, image->address);
+    }
     about.dimensions[2] = surface.volume ? surface.depth : surface.layers;
     about.mipLevels = surface.levels - image->skipped;
     about.flags = uses(image->format, depth);

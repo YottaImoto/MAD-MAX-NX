@@ -103,6 +103,19 @@ The first 14 runs on real Switch hardware sequentially cleared loader, memory, t
 - Added `safe_log2(x) = log2(max(x, 1.17549435e-38))` across all 55 shaders using `log2()`, recompiled 333/333 shaders and ran `mmnx-tool fix-dksh` (52 modified, `132,313 → 115,955` cycles, −12.4%).
 - **Run 21 telemetry (921 MHz GPU):** Chumbucket's head renders cleanly at **25–27 FPS** in close-up cutscenes; heavy Wasteland frames sit at **41–46.5 ms** (`0.02 ms` between batches, 100% GPU-bound). Profiled the exact top GPU bottlenecks (`599685d6` SSAO `3.33 ms`, `63a53db7`+`70eb36ab` HQBlur `3.19 ms`, `743004ba`/`96aff57b` SunLight `3.1–3.8 ms`, `29138ed3` 32-step FXAA `2.03 ms`, `338a9e88` HTILE CS `1.07 ms`, FSR `1.73–1.85 ms`).
 
+### Run 22–24 — Sharp 720p UI, Major GPU Optimization Pass & 30 FPS in Wasteland
+- **GPU optimizations (`~8–10 ms` saved):**
+  - Skipped redundant PS4 HTILE compute dispatches (`00000000338a9e88`, `0xfffffff0`/`0xf0`) in `base/gpu/dk/draw.cpp` (`1.07 ms → 0.46 ms`).
+  - Hand-optimized 5-tap depth-aware bilateral blur overrides (`port/games/madmax/shaders/63a53db7.glsl`, `70eb36ab.glsl`), cutting `HQBlur compute` from **`3.19 ms → 1.45 ms`**.
+  - Added general 8-tap → 4-tap hardware `sampler2DArrayShadow` PCF reducer in `pack.cpp` `adapt()` (`743004ba`, `96aff57b`, and future sun-light variants).
+  - Capped FXAA edge search from 32 iterations to 6 (`port/games/madmax/shaders/29138ed3.glsl`), cutting FXAA from `2.03 ms` @ 540p down to `0.96–1.39 ms` @ 720p.
+  - Downscaled `SSAOMain` (`480×270 → 384×216`, `3.33 → 1.81–2.24 ms`) and `fogvolume` (`320×180 → 240×134`, `1.34 → 0.72–0.95 ms`), and set `anisotropy = 4` in `mad-max-nx.toml`.
+- **Native 720p UI over 540p 3D (`sharp_screen`):**
+  - Tested Avalanche's built-in dynamic resolution split in Run 22 (misaligned 3D because sky/lighting remained at 1.0 scale), then implemented clean `deko3d` swapchain upscaling (`sharp_screen`) in `video.c`, `dk.h`, `textures.cpp`, `pass.cpp`, `state.cpp`, and `screen.cpp` in Run 23: all 3D passes stay aligned at `960×540`, while the 2 `sceVideoOut` swapchain buffers render at native `1280×720` for razor-sharp HUD, menus, and subtitles.
+  - Fixed the minimap road-line circular mask offset in Run 24 (`port/games/madmax/shaders/41e0f7f6.glsl` + dynamic `push_data.xscale/yscale` in `bind.cpp`), added `post_diag` logging to pinpoint the residual top-left `48%×47%` semi-transparent post-process ghost rectangle, and compiled 2 newly exported cave shaders (`7d5b66e2_002`, `a7f4c013_000` → **335 shaders / 308 programs**).
+- **Run 23 hardware results (Mariko `1785 / 921 / 1866 MHz`):**
+  - **Locked 30.0 FPS** (`19–33.5 ms` GPU, 60–80% GPU load in many Wasteland views!), **27–30 FPS** typical Wasteland traversal, **23–27 FPS** heavy cave/close-up scenes, with razor-sharp 720p UI and `0.00 ms` `data waits`.
+
 ---
 
 ## 5. Performance Progression Summary (Mariko Switch)
@@ -115,18 +128,19 @@ The first 14 runs on real Switch hardware sequentially cleared loader, memory, t
 | **Run 18** | + Rust `maxwell_schedule` (−14.5% cycles) | `1785 / 614 / 1866 MHz` | 71.1 ms | 55.3 ms | 44.91 ms | ~14 FPS |
 | **Run 19** | + `00000000338a9e88` GPU copy/fill intercept, denormal fix | `1785 / 614 / 1866 MHz` | **40–57.4 ms** | **40–57.4 ms** | **0.00 ms** | **17.5–25 FPS** |
 | **Run 20** | + shifted per-slice HTILE clear (3-cascade sun) | `1785 / 921 / 1866 MHz` | **33.3–46.8 ms** | **33.3–46.8 ms** | **0.00 ms** | **22–28.5 FPS** *(30 light/map)* |
-| **Run 21** | + 7 `tlou-nx` PRs, `1024×1024` shadows, `safe_log2`, 333 shaders | `1785 / 921 / 1866 MHz` | **35.8–46.5 ms** | **35.8–46.5 ms** | **0.00 ms** *(0.4–5 ms pause)* | **22–27 FPS** *(30 light/map)* |
+| **Run 21** | + 7 `tlou-nx` PRs, `1024×1024` shadows, `safe_log2`, 333 shaders | `1785 / 921 / 1866 MHz` | **35.8–46.5 ms** | **35.8–46.5 ms** | **0.00 ms** | **22–27 FPS** *(30 light/map)* |
+| **Run 23** | + 720p `sharp_screen` UI, 5-tap blur, 4-tap PCF, 6-step FXAA, HTILE skip, `aniso=4` | `1785 / 921 / 1866 MHz` | **33.3–37.8 ms** *(19–37 ms GPU)* | **19.2–37.7 ms** | **0.00 ms** | **27–30 FPS** *(locked 30 in open Wasteland; 23 heavy cave)* |
 
 ---
 
 ## 6. Roadmap
 
-1. **Run 22 — Sharp 720p UI + Major GPU Optimization Pass (targeting locked 30 FPS):**
-   - Separate native **`1280×720` swapchain/UI** (`0xf8/0xfc`, `0x120`, `0x1664/0x1668`) from **`960×540` 3D scene** (`0x16a8/0x16ac`) using Avalanche's native dynamic resolution scaling (`0x16b0/0x16b4`, `0xde8/0xdec`).
-   - Skip redundant `338a9e88` HTILE compute dispatches (`0xfffffff0`/`0xf0`) in `draw.cpp`.
-   - 5-tap bilateral `HQBlur` (`63a53db7.glsl`, `70eb36ab.glsl`), 6-step `FXAA` (`29138ed3.glsl`), 4-tap hardware `sampler2DArrayShadow` PCF in `pack.cpp` `adapt()`, `SSAOMain` `384×216`, `fogvolume` `240×134`, `anisotropy = 4`.
+1. **Verify Run 24 & fix residual visual bugs:**
+   - Verify minimap road-line fix (`41e0f7f6.glsl`) and the 2 newly compiled cave shaders (`335` total).
+   - Use `post_diag` from Run 24 to eliminate the top-left `48%×47%` semi-transparent ghost silhouette rectangle and investigate cave decal/texture glitches.
 2. **Remaining polish & performance:**
-   - Configure `gpu_memory_still()` (`madmax.c`) to drop `16–21 MB/frame` CPU cache writebacks, fix `0x2c9dd0000` pause `load_wait`, and investigate residual pink/blue skin specular spots in close-ups.
+   - Configure `gpu_memory_still()` (`madmax.c`) to drop `16–20 MB/frame` CPU cache writebacks.
+   - Continue trimming heaviest cave/foliage shaders (`dd16a35e`, `6ebb09eb`, `f3710945`) toward locked 30 FPS everywhere and playable stock/614 MHz handheld clocks.
 3. **Full-game texture downscaler (`tools-rs` / `mmnx-tool`):**
    - Streaming repacker for all 18 `.tab`/`.arc` archives + `sound/fmod/*.fsb` + `terrain/` dropping the top mip level of large `DDSX` textures (including `SARC`).
 4. **Pre-release cleanup:**

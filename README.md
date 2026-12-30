@@ -31,7 +31,7 @@ The PlayStation 4 release of **Mad Max** (`CUSA00054`, v1.04), statically lifted
   - PS4 SDK 2.50 default scissor/target mask initialization (`base/gpu/pm4/commands.c`).
   - GPU→GPU interception of PS4 `Gnm::copyData` / `fillData` compute shader (`00000000338a9e88`), eliminating synchronous CPU `load_wait` stalls (**`46.85 ms → 0.00 ms`** `data waits`).
   - Full 3-cascade sun shadow support (`1024×1024`, per-slice `htiles[16]` + shifted AMD GCN `DB_HTILE_DATA_BASE` clearing) and FTZ-safe integer cascade indices (`pack.cpp` `adapt()`).
-  - `960×540` internal render resolution with **AMD FSR 1.0** upscaling to 720p, plus downscaled `SSAOMain` (`480×270`) and `fogvolume` (`320×180`).
+  - `960×540` internal 3D resolution with **native `1280×720` HUD/UI** (`sharp_screen` swapchain upscaling in `deko3d`), downscaled `SSAOMain` (`384×216`) and `fogvolume` (`240×134`), 5-tap bilateral `HQBlur`, 4-tap hardware PCF sun shadows, and 6-step FXAA.
   - `safe_log2` guard across translated fragment shaders to prevent `NaN` blooms.
 - **Multi-port stereo audio mixer (`sound.c`, `sound_switch.c`)**: dedicated `audout mixer` thread with per-port 16,384-frame ring buffers and `10 × 512` hardware buffers — clean, stutter-free FMOD gameplay audio and Bink2 video audio.
 - **Native Rust tooling (`tools-rs` / `mmnx-tool`)**:
@@ -46,7 +46,7 @@ The PlayStation 4 release of **Mad Max** (`CUSA00054`, v1.04), statically lifted
 | Cutscenes & Wasteland gameplay | 🟡 Playable in tested early areas (~1 GB RAM free); later areas still need shader collection |
 | 3D rendering & sun shadows | 🟡 Correct 3D picture (`960×540 + FSR 1.0`), full-distance 3-cascade sun lighting (`1024×1024`); minor specular spots on close-up skin still under investigation |
 | Audio (FMOD + Bink2) | ✅ Clean stereo playback via dedicated multi-port mixer thread |
-| Performance (Mariko) | 🟡 **17.5–25 fps** @ 614 MHz GPU; **22–30 fps** @ 921 MHz GPU (`0.00 ms` `data waits`, 100% GPU-bound) |
+| Performance (Mariko) | 🟡 **17.5–25 fps** @ 614 MHz GPU; **27–30 fps** (locked 30 in open Wasteland, 23–27 in heavy caves) @ 921 MHz GPU (`0.00 ms` `data waits`, 100% GPU-bound) |
 | Full-game asset downscaling | 🚧 Planned (`mmnx-tool` streaming `DDSX` mip-dropper for all 18 `.arc` archives) |
 
 ## 🚀 Performance
@@ -61,7 +61,8 @@ Measured on real Nintendo Switch hardware (Mariko, `emuMMC`, `hoc.kip`), `960×5
 | **Run 18** | + Rust `maxwell_schedule` (−14.5% cycles) | `1785 / 614 / 1866 MHz` | 71.1 ms | 55.3 ms | 44.91 ms | ~14 fps |
 | **Run 19** | + `00000000338a9e88` GPU copy/fill intercept, denormal fix | `1785 / 614 / 1866 MHz` | **40–57.4 ms** | **40–57.4 ms** | **0.00 ms** | **17.5–25 fps** |
 | **Run 20** | + shifted per-slice HTILE cascade clear (3-cascade sun) | `1785 / 921 / 1866 MHz` | **33.3–46.8 ms** | **33.3–46.8 ms** | **0.00 ms** | **22–28.5 fps** *(30 fps light/map)* |
-| **Run 21** | + 7 `tlou-nx` PRs, `1024×1024` shadows, `safe_log2`, 333 shaders | `1785 / 921 / 1866 MHz` | ~37–40 ms *(cutscenes)* | — | — | **25–27 fps** *(close-up cutscenes)* |
+| **Run 21** | + 7 `tlou-nx` PRs, `1024×1024` shadows, `safe_log2`, 333 shaders | `1785 / 921 / 1866 MHz` | 35.8–46.5 ms | 35.8–46.5 ms | **0.00 ms** | **22–27 fps** *(close-up cutscenes)* |
+| **Run 23** | + 720p `sharp_screen` UI, 5-tap blur, 4-tap PCF, 6-step FXAA, HTILE skip, `aniso=4` | `1785 / 921 / 1866 MHz` | **33.3–37.8 ms** | **19.2–37.7 ms** | **0.00 ms** | **27–30 fps** *(locked 30 open Wasteland; 23 heavy cave)* |
 
 ## 💿 Your copy of the game
 
@@ -138,9 +139,10 @@ buttons = "nintendo"
 [picture]
 frame_limit = 30
 scene_height = 540
-upscaler = 2
+upscaler = 3
 
 [debug]
+anisotropy = 4
 journal_direct = false
 trace_files = false
 heartbeat_seconds = 3

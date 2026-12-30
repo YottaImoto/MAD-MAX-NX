@@ -26,6 +26,7 @@ extern "C" {
 void say(const char *format, ...) __attribute__((format(printf, 1, 2)));
 _Noreturn void stop(const char *format, ...) __attribute__((format(printf, 1, 2)));
 u32 game_layers(u64 address, u32 pitch);
+bool video_is_screen_address(u64 address);
 }
 
 struct Span {
@@ -76,6 +77,7 @@ struct alignas(64) Image {
     Painted painted;
     static constexpr u32 MAX_HTILES = 16;
     u64 htiles[MAX_HTILES];
+    bool sharp_screen;
     u64 htile_of(u32 slice) const { return slice < MAX_HTILES && htiles[slice] ? htiles[slice] : htile; }
 };
 static_assert(offsetof(Image, last) == 64 && offsetof(Image, surface) == 128);

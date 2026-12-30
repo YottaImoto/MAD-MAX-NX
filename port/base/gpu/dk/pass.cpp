@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "../../menu/panel.h"
 
 #include <algorithm>
 #include <math.h>
@@ -155,6 +156,15 @@ bool targets_search(const AmdGpu::Regs &registers, Pass &pass) {
             pass.width = std::min(pass.width, image->surface.width);
             pass.height = std::min(pass.height, image->surface.height);
             any = true;
+        }
+    }
+    if (pass.colors[0].image && pass.colors[0].image->sharp_screen) {
+        if (!pass.depth.image) {
+            pass.width = SCREEN_WIDTH;
+            pass.height = SCREEN_HEIGHT;
+        } else {
+            static u32 sd_log;
+            if (sd_log++ < 8) say("sharp_screen_depth#%u: color=%#llx depth=%#llx (%ux%u) stencil=%d", sd_log, pass.colors[0].image->address, pass.depth.image->address, pass.depth.image->surface.width, pass.depth.image->surface.height, (int)pass.stencil);
         }
     }
     return any;

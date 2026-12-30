@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "../../menu/panel.h"
 
 #include <algorithm>
 #include <string.h>
@@ -6,6 +7,8 @@
 #include <utility>
 
 #include "stopped.h"
+
+extern "C" bool video_screen(int32_t index, Screen *out);
 
 u64 constants_copied, sharing;
 
@@ -70,7 +73,7 @@ void boundless_tell(u64 hash) {
 
 bool push_wanted(DkStage where, const PackEntry *pack) {
     static u64 vertices;
-    if (where == DkStage_Fragment) return pack->buffer_count > 0;
+    if (where == DkStage_Fragment) return pack->buffer_count > 0 || pack->hash == 0x41e0f7f6ull;
     return where != DkStage_Vertex || std::exchange(vertices, batch_number) != batch_number;
 }
 
@@ -148,6 +151,15 @@ bool stage_bind(const GpuState *state, Stage &stage, const Bound &bound, DkStage
     push.yoffset = registers.viewport_control.yoffset_enable ? port.yoffset : 0;
     push.yscale = registers.viewport_control.yscale_enable ? port.yscale : 1;
     push.point_size = 1;
+    if (where == DkStage_Fragment && pack->hash == 0x41e0f7f6ull) {
+        Screen sc = {};
+        if (option(SET_SHARP_SIGNS) && video_screen(0, &sc) && sc.height && sc.height < SCREEN_HEIGHT) {
+            push.xscale = (float)sc.width / (float)SCREEN_WIDTH;
+            push.yscale = (float)sc.height / (float)SCREEN_HEIGHT;
+        } else {
+            push.xscale = push.yscale = 1.0f;
+        }
+    }
     DkBufExtents extents[PACK_BUFFERS] = {};
     Parts parts;
     Span constants = {};
@@ -257,6 +269,22 @@ bool stage_bind(const GpuState *state, Stage &stage, const Bound &bound, DkStage
     if (pack->push && push_wanted(where, pack)) {
         DkGpuAddr gpu = upload(&push, sizeof push).gpu;
         put([=](DkCmdBuf to) { dkCmdBufBindUniformBuffer(to, where, 0, gpu, (sizeof(PushData) + 255) & ~255u); });
+    }
+    if (where == DkStage_Fragment && frame_number >= 250 && (pack->hash == 0x1b8c8733ull || pack->hash == 0x1436abc4ull || pack->hash == 0x3d66a09aull || pack->hash == 0x07047b1aull)) {
+        static u32 pd_seen;
+        u32 bit = pack->hash == 0x1b8c8733ull ? 1u : pack->hash == 0x1436abc4ull ? 2u : pack->hash == 0x3d66a09aull ? 4u : 8u;
+        if (!(pd_seen & bit)) {
+            pd_seen |= bit;
+            say("post_diag %016llx: sampled=%zu room=%u", pack->hash, bound.sampled.size(), room);
+            for (size_t i = 0; i < bound.sampled.size(); ++i) {
+                const Image *im = bound.sampled[i];
+                say("  tex[%zu]: at=%#llx %ux%u pitch=%u lvls=%u skip=%u fmt=%d", i, im->address, im->surface.width, im->surface.height, im->surface.pitch, im->surface.levels, im->skipped, (int)im->format);
+            }
+            if (pack->hash == 0x1b8c8733ull && room >= 40 * 4 && constants.cpu) {
+                const float *f = (const float *)constants.cpu;
+                say("  1b8c8733 c9=(%.4f, %.4f, %.4f, %.4f) c0=(%.4f, %.4f, %.4f, %.4f)", f[36], f[37], f[38], f[39], f[0], f[1], f[2], f[3]);
+            }
+        }
     }
     DkResHandle handles[PACK_TEXTURES], storage[PACK_STORAGE];
     for (u32 slot = 0; slot < pack->texture_count; ++slot) {

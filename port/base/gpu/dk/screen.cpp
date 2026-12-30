@@ -118,7 +118,9 @@ void blit(Image *image, const Screen *screen, bool blue_first) {
     dkImageViewDefaults(&from, image->image);
     from.type = DkImageType_2D;
     from.layerCount = 1;
-    DkImageRect source = {0, 0, 0, image->surface.width < screen->width ? image->surface.width : screen->width, image->surface.height < screen->height ? image->surface.height : screen->height, 1};
+    u32 src_w = image->sharp_screen ? SCREEN_WIDTH : (image->surface.width < screen->width ? image->surface.width : screen->width);
+    u32 src_h = image->sharp_screen ? SCREEN_HEIGHT : (image->surface.height < screen->height ? image->surface.height : screen->height);
+    DkImageRect source = {0, 0, 0, src_w, src_h, 1};
     put([=](DkCmdBuf list) {
         DkImageRect target = {0, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 1};
         DkImageView to = slot_view(blue_first);
@@ -127,6 +129,7 @@ void blit(Image *image, const Screen *screen, bool blue_first) {
 }
 
 bool stretches(const Image *image, const Screen *screen) {
+    if (image->sharp_screen) return false;
     return option(SET_UPSCALER) && image->surface.width == screen->width && image->surface.height == screen->height && image->surface.height < SCREEN_HEIGHT;
 }
 

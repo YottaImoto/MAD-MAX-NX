@@ -1,4 +1,5 @@
 #include "draw.h"
+#include "../../menu/panel.h"
 
 #include <algorithm>
 #include <math.h>
@@ -223,6 +224,19 @@ void state_set(const AmdGpu::Regs &registers, const Pass &pass) {
     cut(registers.window_scissor, shift_x, shift_y);
     cut(registers.generic_scissor, 0, 0);
     if (registers.mode_control.vport_scissor_enable) cut(registers.viewport_scissors[0], 0, 0);
+    if (pass.colors[0].image && pass.colors[0].image->sharp_screen && !pass.depth.image) {
+        const Image *sc = pass.colors[0].image;
+        float sx = (float)SCREEN_WIDTH / (float)sc->surface.width;
+        float sy = (float)SCREEN_HEIGHT / (float)sc->surface.height;
+        view.x *= sx;
+        view.width *= sx;
+        view.y *= sy;
+        view.height *= sy;
+        left = (s32)lroundf((float)left * sx);
+        top = (s32)lroundf((float)top * sy);
+        right = (s32)lroundf((float)right * sx);
+        bottom = (s32)lroundf((float)bottom * sy);
+    }
     right = std::min(right, (s32)pass.width);
     bottom = std::min(bottom, (s32)pass.height);
     if (left >= right || top >= bottom) left = top = 0, right = bottom = 1;

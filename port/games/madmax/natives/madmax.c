@@ -22,21 +22,27 @@ u32 madmax_res_h(void) {
 u32 madmax_res_w(void) {
     return (madmax_res_h() * 16 / 9) & ~15u;
 }
+u32 madmax_ui_h(void) {
+    return madmax_res_h() >= 1080 ? 1080 : 720;
+}
+u32 madmax_ui_w(void) {
+    return madmax_res_h() >= 1080 ? 1920 : 1280;
+}
 u32 madmax_ssao_w(void) {
     u32 h = madmax_res_h();
-    return h >= 1080 ? 800 : (((madmax_res_w() / 2) + 15u) & ~15u);
+    return h >= 1080 ? 800 : (((madmax_res_w() * 2 / 5) + 15u) & ~15u);
 }
 u32 madmax_ssao_h(void) {
     u32 h = madmax_res_h();
-    return h >= 1080 ? 450 : ((h / 2) & ~1u);
+    return h >= 1080 ? 450 : ((h * 2 / 5) & ~1u);
 }
 u32 madmax_fog_w(void) {
     u32 h = madmax_res_h();
-    return h >= 1080 ? 600 : (((madmax_res_w() / 3) + 15u) & ~15u);
+    return h >= 1080 ? 600 : (((madmax_res_w() / 4) + 15u) & ~15u);
 }
 u32 madmax_fog_h(void) {
     u32 h = madmax_res_h();
-    return h >= 1080 ? 340 : ((h / 3) & ~1u);
+    return h >= 1080 ? 340 : ((h / 4) & ~1u);
 }
 u32 madmax_shadow_res(void) {
     return madmax_res_h() >= 1080 ? 1600 : 1024;
@@ -44,7 +50,7 @@ u32 madmax_shadow_res(void) {
 
 void game_patch(u8 *image) {
     saved_image = image;
-    say("madmax: render=%ux%u ssao=%ux%u fog=%ux%u shadow=%u (upscaler=%llu)", madmax_res_w(), madmax_res_h(), madmax_ssao_w(), madmax_ssao_h(), madmax_fog_w(), madmax_fog_h(), madmax_shadow_res(), option(SET_UPSCALER));
+    say("madmax: ui=%ux%u scene=%ux%u ssao=%ux%u fog=%ux%u shadow=%u (upscaler=%llu aniso=%llu)", madmax_ui_w(), madmax_ui_h(), madmax_res_w(), madmax_res_h(), madmax_ssao_w(), madmax_ssao_h(), madmax_fog_w(), madmax_fog_h(), madmax_shadow_res(), option(SET_UPSCALER), option(SET_ANISOTROPY));
 }
 const u8 *game_image(void) { return saved_image; }
 void game_report(void) {}
@@ -78,70 +84,7 @@ const MeasuredSetting measured_settings[1] = {{0}};
 const u32 measured_setting_count = 0;
 u32 measure_people(void) { return 0; }
 
-const ShaderEdit shader_edits[] = {};
-const u32 shader_edit_count = 0;
-
-const SceneNumber scene_numbers[] = {};
-const u32 scene_number_count = 0;
-const u32 scene_sizes[] = {1280 << 16 | 720};
-const u32 scene_size_count = 1;
-
 bool gpu_memory_still(u64 at) {
     (void)at;
-    return false;
-}
-const SkinShader *gpu_shader_skin(u64 hash) {
-    (void)hash;
-    return NULL;
-}
-const ClothShader *gpu_shader_cloth(u64 hash) {
-    (void)hash;
-    return NULL;
-}
-bool gpu_shader_lone(u64 hash) {
-    (void)hash;
-    return false;
-}
-bool gpu_shader_stretches(u64 hash) {
-    (void)hash;
-    return false;
-}
-bool gpu_shader_smooths(u64 hash) {
-    (void)hash;
-    return false;
-}
-bool gpu_shader_last(u64 hash) {
-    (void)hash;
-    return false;
-}
-bool gpu_shader_covers(u64 hash) {
-    (void)hash;
-    return false;
-}
-u32 gpu_shader_stencil(u64 hash) {
-    (void)hash;
-    return 0xFF;
-}
-const FarShader *gpu_shader_far(u64 hash) {
-    (void)hash;
-    return NULL;
-}
-u32 gpu_shader_copies(u64 hash, const u32 *user) {
-    (void)hash;
-    (void)user;
-    return 0;
-}
-u32 gpu_shader_fills(u64 hash, const u32 *user, u32 *value) {
-    (void)hash;
-    (void)user;
-    *value = 0;
-    return 0;
-}
-EffectStep gpu_effect_step(u64 hash) {
-    (void)hash;
-    return EFFECT_NONE;
-}
-bool gpu_effect_empty(const u32 *flat) {
-    (void)flat;
     return false;
 }

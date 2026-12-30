@@ -331,6 +331,9 @@ void render_dispatch(const GpuState *state, const u32 *groups, u64 arguments) {
                         if (val == 0xfffffff0u || val == 0xf0u) {
                             meta_register(dst.base_address);
                             meta_clear(dst.base_address, dst.size_bytes, val);
+                            static u32 c338_htile;
+                            if (c338_htile++ < 10) say("cs338_htile_skip#%u: to=%#llx size=%llu val=%#x", c338_htile, dst.base_address, dst.size_bytes, val);
+                            return;
                         }
                         static u32 c338_fill;
                         if (c338_fill++ < 10) say("cs338_fill#%u: to=%#llx size=%llu val=%#x", c338_fill, dst.base_address, dst.size_bytes, val);
