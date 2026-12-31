@@ -122,7 +122,7 @@ The first 14 runs on real Switch hardware sequentially cleared loader, memory, t
 - **Out-of-band `SimpleMspace` allocator (Run 26):**
   - Rewrote `SimpleMspace` in `port/base/runtime/libc.c` to store `MNode` metadata in host RAM with O(1) hash lookup, 32 segregated free bins, O(1) coalescing, and safe bad/double-free guards — permanently fixing the menu→gameplay `imp_sceLibcMspaceFree` crash when GPU textures overwrote in-band headers.
 - **720p HUD clip-masks & locked 30.0 FPS pacing (Runs 27–28):**
-  - Fixed all 5 Avalanche UI `gl_FragCoord` clip-mask shaders (`41e0f7f6`, `ac34470d`, `4f886628`, SDF font shader `4c6e63db`, `704bdd75`) and generalized `push.xscale/yscale` injection in `bind.cpp`.
+  - Fixed 5 Avalanche UI `gl_FragCoord` clip-mask shaders (`41e0f7f6`, `ac34470d`, `4f886628`, `4c6e63db`, `704bdd75`) and generalized `push.xscale/yscale` injection in `bind.cpp` (minimap road mask fixed; some in-game menu text screens still lose text and remain under investigation).
   - Tuned FXAA (3-step, `3.10 → 0.86 ms`), `SSAOMain` (20-tap Alchemy SAO without grass/pebble shimmer), `HQBlur` (5-tap bilateral), set `SET_SKIP_LEVEL_FROM = "0"` (fixes ground tile seams), and achieved locked `30.0 FPS` (`150/150` frames at `33.33 ms`).
   - Upgraded the in-game port menu (`L + R + Minus`) with wider layout, live accent color & background opacity controls, and PC-style graphics settings.
 - **Phase 1 — Offline Trophy System (Run 29):**
@@ -154,8 +154,9 @@ The first 14 runs on real Switch hardware sequentially cleared loader, memory, t
 
 ## 6. Roadmap
 
-1. **Verify Run 29 on Switch hardware:**
-   - Confirm Switch button icons in main menu/HUD, Joy-Con Grip diagram in tutorials, Trophies tab + toast popup, and zero shader stutter across new regions.
+1. **Verify Run 29 & fix remaining missing menu text:**
+   - Pull Run 29 Switch logs and fix remaining in-game menu screens where text is still missing under `sharp_screen` 720p HUD scaling.
+   - Verify Switch button icons in main menu/HUD, Joy-Con Grip diagram in tutorials, Trophies tab + toast popup, and shader stutter elimination across new regions.
 2. **Remaining polish & performance:**
    - Configure `gpu_memory_still()` (`madmax.c`) to reduce CPU cache writebacks; benchmark stock/handheld clocks (`1020/460`, `1581/768`, `1785/921`).
    - Check Settings → Controls streamed diagrams (`control_img_ps4_ogc/veh`) once full game archives (`game3..16.arc`) are unpacked.
