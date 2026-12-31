@@ -23,5 +23,17 @@ const MenuItem base_items[] = {
     {PAGE_CONTROLS, SET_BUTTONS, {"Buttons", "Кнопки"},
      {"Button layout and icons in hints.", "Расположение кнопок и значки в подсказках."},
      CHOICES({"nintendo", {"Nintendo", "Nintendo"}}, {"ps4", {"PS4", "PS4"}}), false, NULL, icons_changed},
+    {PAGE_MENU, SET_GAME_LANGUAGE, {"Language", "Язык игры"},
+     {"Game language. Auto follows the console language.", "Язык игры. Авто — по языку консоли."},
+     CHOICES({"auto", {"System", "Системный"}}, {"1", {"English", "English"}}, {"8", {"Russian", "Русский"}}), true, NULL, NULL},
+    {PAGE_MENU, SET_MENU_COLOR, {"Menu colour", "Цвет меню"},
+     {"Accent colour of this menu.", "Акцентный цвет этого меню."},
+     CHOICES({"gold", {"Gold", "Золотой"}}, {"green", {"Green", "Зелёный"}}, {"blue", {"Blue", "Синий"}},
+             {"yellow", {"Yellow", "Жёлтый"}}, {"red", {"Red", "Красный"}}, {"purple", {"Purple", "Фиолетовый"}},
+             {"pink", {"Pink", "Розовый"}}, {"orange", {"Orange", "Оранжевый"}}, {"white", {"White", "Белый"}}), false, NULL, NULL},
+    {PAGE_MENU, SET_MENU_OPACITY, {"Background opacity", "Непрозрачность фона"},
+     {"How solid the dark background behind this menu is.", "Плотность тёмного фона за меню. Ниже — игра просвечивает сильнее."},
+     CHOICES({"0", {"0%", "0%"}}, {"25", {"25%", "25%"}}, {"50", {"50%", "50%"}}, {"70", {"70%", "70%"}},
+             {"80", {"80%", "80%"}}, {"85", {"85%", "85%"}}, {"95", {"95%", "95%"}}, {"100", {"100%", "100%"}}), false, NULL, NULL},
 };
 const u32 base_item_count = sizeof base_items / sizeof *base_items;

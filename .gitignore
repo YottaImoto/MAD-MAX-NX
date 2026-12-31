@@ -30,6 +30,7 @@
 *.bik
 *.bk2
 *.bin
+!port/games/madmax/assets/joycon_pack.bin
 *.elf
 *.prx
 *.sprx

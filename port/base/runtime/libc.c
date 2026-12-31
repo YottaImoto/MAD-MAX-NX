@@ -167,18 +167,20 @@ void *IMPORT(_Znam)(u64 size) { return malloc(size ? size : 1); }
 void IMPORT(_ZdlPv)(void *p) { free(p); }
 void IMPORT(_ZdaPv)(void *p) { free(p); }
 
-/* Segregated free-list coalescing allocator backed by guest Direct Memory [base, base + cap) */
-enum { MSPACE_BINS = 32, MSPACE_HDR = 16, MSPACE_MIN = 32 };
+/* Out-of-band segregated free-list coalescing allocator backed by guest Direct Memory [base, base + cap).
+ * All block metadata lives in host RAM so guest buffer overruns or bad/double frees can never corrupt it. */
+enum { MSPACE_BINS = 32, MSPACE_HASH_BITS = 14, MSPACE_HASH_SIZE = 1 << MSPACE_HASH_BITS, MSPACE_POOL_CHUNK = 1024 };
 
-typedef struct MBlk {
-    u64 size;      /* bit 0 = IN_USE, upper bits = total block size (multiple of 16) */
-    u64 prev_size; /* total size of previous physical block (0 for first block) */
-} MBlk;
-
-typedef struct MFreeNode {
-    struct MBlk *prev_free;
-    struct MBlk *next_free;
-} MFreeNode;
+typedef struct MNode {
+    u64 off;
+    u64 size;
+    bool used;
+    struct MNode *phys_prev;
+    struct MNode *phys_next;
+    struct MNode *free_prev;
+    struct MNode *free_next;
+    struct MNode *hash_next;
+} MNode;
 
 typedef struct {
     u8 *base;
@@ -188,39 +190,80 @@ typedef struct {
     u64 peak;
     u32 lock;
     u32 non_empty;
-    MBlk *bins[MSPACE_BINS];
+    u32 bad_frees;
+    MNode *tail;
+    MNode *bins[MSPACE_BINS];
+    MNode *pool_free;
+    MNode **buckets;
     char name[32];
 } SimpleMspace;
 
-static inline MFreeNode *mblk_node(MBlk *b) { return (MFreeNode *)((u8 *)b + MSPACE_HDR); }
-static inline u64 mblk_size(const MBlk *b) { return b->size & ~15ull; }
-static inline bool mblk_used(const MBlk *b) { return (b->size & 1ull) != 0; }
-static inline MBlk *mblk_next(MBlk *b) { return (MBlk *)((u8 *)b + mblk_size(b)); }
-
 static inline u32 mspace_bin(u64 sz) {
-    if (sz <= 32) return 0;
-    u32 b = (u32)(63 - __builtin_clzll(sz)) - 4;
+    if (sz <= 16) return 0;
+    u32 b = (u32)(63 - __builtin_clzll(sz)) - 3;
     return b < MSPACE_BINS ? b : MSPACE_BINS - 1;
 }
 
-static void mspace_link(SimpleMspace *ms, MBlk *b) {
-    u32 bin = mspace_bin(mblk_size(b));
-    MFreeNode *n = mblk_node(b);
-    MBlk *head = ms->bins[bin];
-    n->prev_free = NULL;
-    n->next_free = head;
-    if (head) mblk_node(head)->prev_free = b;
-    ms->bins[bin] = b;
+static inline u32 mspace_hash(u64 off) {
+    return (u32)(((off >> 4) * 11400714819323198485ull) >> (64 - MSPACE_HASH_BITS));
+}
+
+static MNode *mnode_alloc(SimpleMspace *ms) {
+    if (!ms->pool_free) {
+        MNode *chunk = calloc(MSPACE_POOL_CHUNK, sizeof *chunk);
+        if (!chunk) stop("mspace %s: host OOM allocating metadata", ms->name);
+        for (u32 i = 0; i + 1 < MSPACE_POOL_CHUNK; ++i) chunk[i].free_next = &chunk[i + 1];
+        ms->pool_free = chunk;
+    }
+    MNode *n = ms->pool_free;
+    ms->pool_free = n->free_next;
+    memset(n, 0, sizeof *n);
+    return n;
+}
+
+static void mnode_free(SimpleMspace *ms, MNode *n) {
+    n->free_next = ms->pool_free;
+    ms->pool_free = n;
+}
+
+static void mspace_link(SimpleMspace *ms, MNode *n) {
+    u32 bin = mspace_bin(n->size);
+    MNode *head = ms->bins[bin];
+    n->free_prev = NULL;
+    n->free_next = head;
+    if (head) head->free_prev = n;
+    ms->bins[bin] = n;
     ms->non_empty |= 1u << bin;
 }
 
-static void mspace_unlink(SimpleMspace *ms, MBlk *b) {
-    u32 bin = mspace_bin(mblk_size(b));
-    MFreeNode *n = mblk_node(b);
-    if (n->prev_free) mblk_node(n->prev_free)->next_free = n->next_free;
-    else ms->bins[bin] = n->next_free;
-    if (n->next_free) mblk_node(n->next_free)->prev_free = n->prev_free;
+static void mspace_unlink(SimpleMspace *ms, MNode *n) {
+    u32 bin = mspace_bin(n->size);
+    if (n->free_prev) n->free_prev->free_next = n->free_next;
+    else ms->bins[bin] = n->free_next;
+    if (n->free_next) n->free_next->free_prev = n->free_prev;
+    n->free_prev = n->free_next = NULL;
     if (!ms->bins[bin]) ms->non_empty &= ~(1u << bin);
+}
+
+static void mspace_hash_insert(SimpleMspace *ms, MNode *n) {
+    u32 h = mspace_hash(n->off);
+    n->hash_next = ms->buckets[h];
+    ms->buckets[h] = n;
+}
+
+static MNode *mspace_hash_take(SimpleMspace *ms, u64 off) {
+    u32 h = mspace_hash(off);
+    MNode **pp = &ms->buckets[h];
+    while (*pp) {
+        if ((*pp)->off == off) {
+            MNode *n = *pp;
+            *pp = n->hash_next;
+            n->hash_next = NULL;
+            return n;
+        }
+        pp = &(*pp)->hash_next;
+    }
+    return NULL;
 }
 
 static void *mspace_alloc_aligned(SimpleMspace *ms, u64 align, u64 size) {
@@ -231,12 +274,12 @@ static void *mspace_alloc_aligned(SimpleMspace *ms, u64 align, u64 size) {
         while (p < align && p < (1ull << 30)) p <<= 1;
         align = p;
     }
-    u64 req = ((size ? size : 1) + 15ull) & ~15ull;
-    u64 need = req + MSPACE_HDR;
-    if (need < MSPACE_MIN) need = MSPACE_MIN;
+    if (size > ms->cap) return NULL;
+    u64 need = ((size ? size : 1) + 15ull) & ~15ull;
+    u64 base_addr = (u64)ms->base;
 
     lock_take(&ms->lock);
-    MBlk *chosen = NULL;
+    MNode *chosen = NULL;
     u64 chosen_pay = 0;
 
     u32 start_bin = mspace_bin(need);
@@ -244,19 +287,13 @@ static void *mspace_alloc_aligned(SimpleMspace *ms, u64 align, u64 size) {
     while (mask && !chosen) {
         u32 bin = (u32)__builtin_ctz(mask);
         mask &= mask - 1;
-        for (MBlk *b = ms->bins[bin]; b; b = mblk_node(b)->next_free) {
-            u64 bsz = mblk_size(b);
-            if (bsz < need) continue;
-            u64 baddr = (u64)b;
-            u64 pay = (baddr + MSPACE_HDR + align - 1) & ~(align - 1);
-            u64 pref = (pay - MSPACE_HDR) - baddr;
-            if (pref && pref < MSPACE_MIN) {
-                pay += align;
-                pref = (pay - MSPACE_HDR) - baddr;
-            }
-            if (pref + need <= bsz) {
-                chosen = b;
-                chosen_pay = pay;
+        for (MNode *n = ms->bins[bin]; n; n = n->free_next) {
+            if (n->size < need) continue;
+            u64 pay_off = ((base_addr + n->off + align - 1) & ~(align - 1)) - base_addr;
+            u64 pref = pay_off - n->off;
+            if (pref + need <= n->size) {
+                chosen = n;
+                chosen_pay = pay_off;
                 break;
             }
         }
@@ -264,91 +301,90 @@ static void *mspace_alloc_aligned(SimpleMspace *ms, u64 align, u64 size) {
 
     if (chosen) {
         mspace_unlink(ms, chosen);
-        u64 bsz = mblk_size(chosen);
-        u64 baddr = (u64)chosen;
-        u64 pref = (chosen_pay - MSPACE_HDR) - baddr;
-        MBlk *cur = chosen;
+        u64 pref = chosen_pay - chosen->off;
+        MNode *cur = chosen;
         if (pref) {
-            cur = (MBlk *)(baddr + pref);
-            cur->prev_size = pref;
-            chosen->size = pref; /* free */
+            MNode *mid = mnode_alloc(ms);
+            mid->off = chosen_pay;
+            mid->size = chosen->size - pref;
+            mid->phys_prev = chosen;
+            mid->phys_next = chosen->phys_next;
+            if (mid->phys_next) mid->phys_next->phys_prev = mid;
+            else ms->tail = mid;
+            chosen->phys_next = mid;
+            chosen->size = pref;
             mspace_link(ms, chosen);
-            bsz -= pref;
+            cur = mid;
         }
-        u64 rem = bsz - need;
-        if (rem >= MSPACE_MIN) {
-            cur->size = need | 1ull;
-            MBlk *tail = (MBlk *)((u8 *)cur + need);
-            tail->size = rem; /* free */
-            tail->prev_size = need;
-            mblk_next(tail)->prev_size = rem;
+        u64 rem = cur->size - need;
+        if (rem) {
+            MNode *tail = mnode_alloc(ms);
+            tail->off = cur->off + need;
+            tail->size = rem;
+            tail->phys_prev = cur;
+            tail->phys_next = cur->phys_next;
+            if (tail->phys_next) tail->phys_next->phys_prev = tail;
+            else ms->tail = tail;
+            cur->phys_next = tail;
+            cur->size = need;
             mspace_link(ms, tail);
-        } else {
-            cur->size = bsz | 1ull;
-            mblk_next(cur)->prev_size = bsz;
         }
-        ms->used += mblk_size(cur);
+        cur->used = true;
+        mspace_hash_insert(ms, cur);
+        ms->used += cur->size;
         if (ms->used > ms->peak) ms->peak = ms->used;
+        void *ret = ms->base + cur->off;
         lock_give(&ms->lock);
-        return (void *)((u8 *)cur + MSPACE_HDR);
+        return ret;
     }
 
-    /* Extend bump pointer (always keeping 16-byte sentinel at ms->base + ms->brk) */
-    u64 sent_off = ms->brk;
-    MBlk *sent = (MBlk *)(ms->base + sent_off);
-    u64 prev_sz = sent_off ? sent->prev_size : 0;
-    u64 baddr = (u64)ms->base + sent_off;
-    u64 pay = (baddr + MSPACE_HDR + align - 1) & ~(align - 1);
-    u64 pref = (pay - MSPACE_HDR) - baddr;
-    if (pref && pref < MSPACE_MIN) {
-        pay += align;
-        pref = (pay - MSPACE_HDR) - baddr;
-    }
-    u64 new_brk = sent_off + pref + need;
-    if (new_brk + MSPACE_HDR > ms->cap) {
+    u64 off = ms->brk;
+    u64 pay_off = ((base_addr + off + align - 1) & ~(align - 1)) - base_addr;
+    u64 pref = pay_off - off;
+    if (pay_off > ms->cap || need > ms->cap - pay_off) {
         lock_give(&ms->lock);
         say("mspace %s OOM: req %llu KB align %llu (used %llu / %llu MB, brk %llu MB)",
             ms->name, need >> 10, align, ms->used >> 20, ms->cap >> 20, ms->brk >> 20);
         return NULL;
     }
-    MBlk *cur = (MBlk *)baddr;
     if (pref) {
-        cur->size = pref; /* free */
-        cur->prev_size = prev_sz;
-        mspace_link(ms, cur);
-        cur = (MBlk *)(baddr + pref);
-        cur->prev_size = pref;
-    } else {
-        cur->prev_size = prev_sz;
+        MNode *p = mnode_alloc(ms);
+        p->off = off;
+        p->size = pref;
+        p->phys_prev = ms->tail;
+        if (ms->tail) ms->tail->phys_next = p;
+        ms->tail = p;
+        mspace_link(ms, p);
     }
-    cur->size = need | 1ull;
-    MBlk *new_sent = (MBlk *)(ms->base + new_brk);
-    new_sent->size = 1ull; /* IN_USE sentinel */
-    new_sent->prev_size = need;
-    ms->brk = new_brk;
-    ms->used += need;
+    MNode *cur = mnode_alloc(ms);
+    cur->off = pay_off;
+    cur->size = need;
+    cur->used = true;
+    cur->phys_prev = ms->tail;
+    if (ms->tail) ms->tail->phys_next = cur;
+    ms->tail = cur;
+    ms->brk = pay_off + need;
+    mspace_hash_insert(ms, cur);
+    ms->used += cur->size;
     if (ms->used > ms->peak) ms->peak = ms->used;
+    void *ret = ms->base + cur->off;
     lock_give(&ms->lock);
-    return (void *)((u8 *)cur + MSPACE_HDR);
+    return ret;
 }
 
 void *IMPORT(sceLibcMspaceCreate)(const char *name, void *base, u64 capacity, u32 flags) {
     (void)flags;
     SimpleMspace *ms = calloc(1, sizeof *ms);
+    ms->buckets = calloc(MSPACE_HASH_SIZE, sizeof *ms->buckets);
     if (base) {
         u64 raw = (u64)base;
         u64 aligned = (raw + 15ull) & ~15ull;
         u64 diff = aligned - raw;
         ms->base = (u8 *)aligned;
         ms->cap = capacity > diff ? (capacity - diff) & ~15ull : 0;
-        if (ms->cap >= MSPACE_HDR) {
-            MBlk *sent = (MBlk *)ms->base;
-            sent->size = 1ull;
-            sent->prev_size = 0;
-        }
     }
     strlcpy(ms->name, name ? name : "mspace", sizeof ms->name);
-    say("mspace %s: %llu MB at %p", ms->name, ms->cap >> 20, (void *)ms->base);
+    say("mspace %s: %llu MB at %p (oob)", ms->name, ms->cap >> 20, (void *)ms->base);
     return ms;
 }
 void *IMPORT(sceLibcMspaceMalloc)(void *ms, u64 size) {
@@ -366,43 +402,46 @@ i32 IMPORT(sceLibcMspaceFree)(void *msp, void *ptr) {
     }
     u64 p = (u64)ptr;
     u64 bstart = (u64)ms->base;
-    if (p < bstart + MSPACE_HDR || p >= bstart + ms->brk) return 0;
+    if (p < bstart || p >= bstart + ms->cap) return 0;
+    u64 off = p - bstart;
+
     lock_take(&ms->lock);
-    MBlk *b = (MBlk *)(p - MSPACE_HDR);
-    if (!mblk_used(b)) {
+    MNode *n = mspace_hash_take(ms, off);
+    if (!n) {
+        if (ms->bad_frees++ < 16)
+            say("mspace %s: ignoring bad/double free %p (off=%#llx, brk=%#llx)", ms->name, ptr, off, ms->brk);
         lock_give(&ms->lock);
         return 0;
     }
-    u64 sz = mblk_size(b);
-    b->size = sz; /* mark free */
-    ms->used -= sz;
+    n->used = false;
+    ms->used -= n->size;
 
-    MBlk *next = mblk_next(b);
-    if (!mblk_used(next)) {
-        mspace_unlink(ms, next);
-        sz += mblk_size(next);
-        b->size = sz;
+    if (n->phys_next && !n->phys_next->used) {
+        MNode *nx = n->phys_next;
+        mspace_unlink(ms, nx);
+        n->size += nx->size;
+        n->phys_next = nx->phys_next;
+        if (n->phys_next) n->phys_next->phys_prev = n;
+        else ms->tail = n;
+        mnode_free(ms, nx);
     }
-    if (b->prev_size) {
-        MBlk *prev = (MBlk *)((u8 *)b - b->prev_size);
-        if (!mblk_used(prev)) {
-            mspace_unlink(ms, prev);
-            sz += mblk_size(prev);
-            prev->size = sz;
-            b = prev;
-        }
+    if (n->phys_prev && !n->phys_prev->used) {
+        MNode *pr = n->phys_prev;
+        mspace_unlink(ms, pr);
+        pr->size += n->size;
+        pr->phys_next = n->phys_next;
+        if (pr->phys_next) pr->phys_next->phys_prev = pr;
+        else ms->tail = pr;
+        mnode_free(ms, n);
+        n = pr;
     }
-    MBlk *after = mblk_next(b);
-    if ((u8 *)after == ms->base + ms->brk) {
-        /* Reclaim tail back to brk */
-        u64 prev_sz = b->prev_size;
-        ms->brk = (u64)((u8 *)b - ms->base);
-        MBlk *sent = (MBlk *)(ms->base + ms->brk);
-        sent->size = 1ull;
-        sent->prev_size = prev_sz;
+    if (!n->phys_next) {
+        ms->brk = n->off;
+        ms->tail = n->phys_prev;
+        if (ms->tail) ms->tail->phys_next = NULL;
+        mnode_free(ms, n);
     } else {
-        after->prev_size = sz;
-        mspace_link(ms, b);
+        mspace_link(ms, n);
     }
     lock_give(&ms->lock);
     return 0;
@@ -410,10 +449,11 @@ i32 IMPORT(sceLibcMspaceFree)(void *msp, void *ptr) {
 i32 IMPORT(sceLibcMspaceMallocStatsFast)(void *ms, u64 *out) {
     SimpleMspace *m = (SimpleMspace *)ms;
     if (out) {
-        out[0] = m ? m->cap : (64ull << 20);
-        out[1] = out[0];
-        out[2] = m ? m->used : 0;
-        out[3] = m ? m->peak : 0;
+        /* SceLibcMallocManagedSize: u16 size, u16 version, u32 pad, then 4 u64 fields */
+        out[1] = m ? m->cap : (64ull << 20);
+        out[2] = out[1];
+        out[3] = m ? m->used : 0;
+        out[4] = m ? m->peak : 0;
     }
     return 0;
 }

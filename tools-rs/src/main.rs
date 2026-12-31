@@ -1,4 +1,7 @@
 mod dksh_fix;
+mod joycon_art;
+mod shaders;
+mod ui_scan;
 
 use aes::cipher::{generic_array::GenericArray, BlockDecrypt, BlockEncrypt, KeyInit};
 use aes::Aes128;
@@ -52,6 +55,43 @@ enum Cmd {
     /// Post-process all .dksh files in a cache directory (Maxwell uam hazard fixes, dFdy, FMZ, SASS rescheduler)
     FixDksh {
         dir: PathBuf,
+    },
+    /// Inspect Shaders_F.shader_bundle and cross-reference against recorded .rec files
+    InspectShaders {
+        bundle: PathBuf,
+        rec_dir: PathBuf,
+    },
+    /// Generate foresee jobs.bin + levels.txt for ALL shaders in Shaders_F.shader_bundle
+    GenShaderJobs {
+        bundle: PathBuf,
+        out_jobs: PathBuf,
+        out_levels: PathBuf,
+        #[arg(long)]
+        learn_rec: Option<PathBuf>,
+        #[arg(long)]
+        skip_dir: Option<PathBuf>,
+    },
+    /// Scan game .tab/.arc SARCs for PS4 UI button icon atlases and DualShock controller diagram
+    ScanUi {
+        game_dir: PathBuf,
+        #[arg(long)]
+        dump_dir: Option<PathBuf>,
+    },
+    /// Dump and decode target PS4 controller/button/font UI textures to PNG
+    DumpUi {
+        game_dir: PathBuf,
+        out_dir: PathBuf,
+    },
+    /// Lookup exact controller diagrams & icon font by JOAAT hash and dump details
+    FindCtrl {
+        game_dir: PathBuf,
+        out_dir: PathBuf,
+    },
+    /// Generate original Nintendo Switch Joy-Con Grip diagram & D-Pad BC3/LZ4 asset pack
+    MakeJoyconPack {
+        dump_dir: PathBuf,
+        out_pack: PathBuf,
+        preview_dir: PathBuf,
     },
 }
 
@@ -881,6 +921,24 @@ fn main() -> Result<()> {
 
         Cmd::FixDksh { dir } => {
             dksh_fix::fix_dksh_dir(&dir)?;
+        }
+        Cmd::InspectShaders { bundle, rec_dir } => {
+            shaders::inspect_bundle(&bundle, &rec_dir)?;
+        }
+        Cmd::GenShaderJobs { bundle, out_jobs, out_levels, learn_rec, skip_dir } => {
+            shaders::gen_shader_jobs(&bundle, &out_jobs, &out_levels, learn_rec.as_deref(), skip_dir.as_deref())?;
+        }
+        Cmd::ScanUi { game_dir, dump_dir } => {
+            ui_scan::scan_game_ui(&game_dir, dump_dir.as_deref())?;
+        }
+        Cmd::DumpUi { game_dir, out_dir } => {
+            ui_scan::dump_ui_targets(&game_dir, &out_dir)?;
+        }
+        Cmd::FindCtrl { game_dir, out_dir } => {
+            ui_scan::find_ctrl_and_icons(&game_dir, &out_dir)?;
+        }
+        Cmd::MakeJoyconPack { dump_dir, out_pack, preview_dir } => {
+            joycon_art::build_joycon_pack(&dump_dir, &out_pack, &preview_dir)?;
         }
     }
     Ok(())

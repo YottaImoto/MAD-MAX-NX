@@ -116,6 +116,24 @@ The first 14 runs on real Switch hardware sequentially cleared loader, memory, t
 - **Run 23 hardware results (Mariko `1785 / 921 / 1866 MHz`):**
   - **Locked 30.0 FPS** (`19–33.5 ms` GPU, 60–80% GPU load in many Wasteland views!), **27–30 FPS** typical Wasteland traversal, **23–27 FPS** heavy cave/close-up scenes, with razor-sharp 720p UI and `0.00 ms` `data waits`.
 
+### Run 25–29 — Stability, Locked 30 FPS Pacing, Offline Trophies, 100% Shader Precompilation & Switch Icons/Joy-Con
+- **Ghost-Max top-left `48%×47%` rectangle eliminated (Run 26):**
+  - Root cause: hardcoded PS4 1080p `800×450` and `1/600, 1/340` float pairs in `.rodata` (`G_11+0x4681c`, `0x44674`, `0x3f9c0`). Dynamically patched in `game_patch()` (`port/games/madmax/natives/madmax.c`) to match active SSAO/fog resolution.
+- **Out-of-band `SimpleMspace` allocator (Run 26):**
+  - Rewrote `SimpleMspace` in `port/base/runtime/libc.c` to store `MNode` metadata in host RAM with O(1) hash lookup, 32 segregated free bins, O(1) coalescing, and safe bad/double-free guards — permanently fixing the menu→gameplay `imp_sceLibcMspaceFree` crash when GPU textures overwrote in-band headers.
+- **720p HUD clip-masks & locked 30.0 FPS pacing (Runs 27–28):**
+  - Fixed all 5 Avalanche UI `gl_FragCoord` clip-mask shaders (`41e0f7f6`, `ac34470d`, `4f886628`, SDF font shader `4c6e63db`, `704bdd75`) and generalized `push.xscale/yscale` injection in `bind.cpp`.
+  - Tuned FXAA (3-step, `3.10 → 0.86 ms`), `SSAOMain` (20-tap Alchemy SAO without grass/pebble shimmer), `HQBlur` (5-tap bilateral), set `SET_SKIP_LEVEL_FROM = "0"` (fixes ground tile seams), and achieved locked `30.0 FPS` (`150/150` frames at `33.33 ms`).
+  - Upgraded the in-game port menu (`L + R + Minus`) with wider layout, live accent color & background opacity controls, and PC-style graphics settings.
+- **Phase 1 — Offline Trophy System (Run 29):**
+  - Implemented `sceNpTrophyRegisterContext` / `sceNpTrophyUnlockTrophy` (`port/base/runtime/services.c`), persistent `user/trophies.dat`, auto-Platinum check, top-right 5-second toast popup (`PANEL_TROPHY`), all 50 `CUSA00054` / `NPWR07032_00` trophies in EN + RU (`madmax_trophies.h`), and a dedicated **Trophies** tab in the port menu.
+- **Phase 2 — Full Offline Shader Precompilation (Run 29):**
+  - Added Rust `mmnx-tool gen-shader-jobs` (`tools-rs/src/shaders.rs`) to parse all `1,363` `OrbShdr` PS4 GCN shaders (`1,048` unique hashes: `766 PS`, `259 VS`, `23 CS`) from `Shaders_F.shader_bundle`, learn Avalanche RenderBlock vertex layouts, synthesize `.rec` states via `foresee`, compile with `pack`, and reschedule with `mmnx-tool fix-dksh`.
+  - Result: **`7,368 / 7,368` shaders compiled (`1,054` programs)**, `5,012` Maxwell SASS binaries rescheduled (`−14.0%` cycles), **`0 / 379` missed gameplay states** in `met`, packed into **`7.23 MB`** (`romfs:/shaders.bin`).
+- **Phase 3 — Runtime Switch Button Icons & Original Joy-Con Diagram (Run 29):**
+  - Extended `port/base/menu/icons.c` with `PAINT_BC3` and `PAINT_BC3_PACK` (detiled linear mip-0 FNV-1a hash matching, live-toggleable `Nintendo ↔ PS4` in port menu, zero proprietary assets redistributed).
+  - Replaced all 22 PS4 button prompts in Mad Max's `1536×56` `DXT5` font strip with Switch Kenney glyphs, and built an original procedural Rust vector **Joy-Con Grip** `360×224` diagram (20 layers: silhouette, ink lines, glow, 17 amber highlights matching Switch `A/B/X/Y`, `L/R/ZL/ZR`, `−/+`, Capture/Home) + `68×68` Switch HUD D-Pad packed into `romfs:/joycon_pack.bin` (`33.4 KB`).
+
 ---
 
 ## 5. Performance Progression Summary (Mariko Switch)
@@ -130,18 +148,16 @@ The first 14 runs on real Switch hardware sequentially cleared loader, memory, t
 | **Run 20** | + shifted per-slice HTILE clear (3-cascade sun) | `1785 / 921 / 1866 MHz` | **33.3–46.8 ms** | **33.3–46.8 ms** | **0.00 ms** | **22–28.5 FPS** *(30 light/map)* |
 | **Run 21** | + 7 `tlou-nx` PRs, `1024×1024` shadows, `safe_log2`, 333 shaders | `1785 / 921 / 1866 MHz` | **35.8–46.5 ms** | **35.8–46.5 ms** | **0.00 ms** | **22–27 FPS** *(30 light/map)* |
 | **Run 23** | + 720p `sharp_screen` UI, 5-tap blur, 4-tap PCF, 6-step FXAA, HTILE skip, `aniso=4` | `1785 / 921 / 1866 MHz` | **33.3–37.8 ms** *(19–37 ms GPU)* | **19.2–37.7 ms** | **0.00 ms** | **27–30 FPS** *(locked 30 in open Wasteland; 23 heavy cave)* |
+| **Run 27–29** | + OOB `SimpleMspace`, ghost-rect fix, 3-step FXAA, 20-tap SAO, Trophies, **7,368 shaders**, Switch icons & Joy-Con | `1785 / 921 / 1866 MHz` | **33.33 ms** *(150/150 locked)* | **~18–31 ms** | **0.00 ms** | **Locked 30.0 FPS** |
 
 ---
 
 ## 6. Roadmap
 
-1. **Verify Run 24 & fix residual visual bugs:**
-   - Verify minimap road-line fix (`41e0f7f6.glsl`) and the 2 newly compiled cave shaders (`335` total).
-   - Use `post_diag` from Run 24 to eliminate the top-left `48%×47%` semi-transparent ghost silhouette rectangle and investigate cave decal/texture glitches.
+1. **Verify Run 29 on Switch hardware:**
+   - Confirm Switch button icons in main menu/HUD, Joy-Con Grip diagram in tutorials, Trophies tab + toast popup, and zero shader stutter across new regions.
 2. **Remaining polish & performance:**
-   - Configure `gpu_memory_still()` (`madmax.c`) to drop `16–20 MB/frame` CPU cache writebacks.
-   - Continue trimming heaviest cave/foliage shaders (`dd16a35e`, `6ebb09eb`, `f3710945`) toward locked 30 FPS everywhere and playable stock/614 MHz handheld clocks.
+   - Configure `gpu_memory_still()` (`madmax.c`) to reduce CPU cache writebacks; benchmark stock/handheld clocks (`1020/460`, `1581/768`, `1785/921`).
+   - Check Settings → Controls streamed diagrams (`control_img_ps4_ogc/veh`) once full game archives (`game3..16.arc`) are unpacked.
 3. **Full-game texture downscaler (`tools-rs` / `mmnx-tool`):**
-   - Streaming repacker for all 18 `.tab`/`.arc` archives + `sound/fmod/*.fsb` + `terrain/` dropping the top mip level of large `DDSX` textures (including `SARC`).
-4. **Pre-release cleanup:**
-   - Remove temporary diagnostic `say()` logs, restore `export_pause = 10000000000` in `export.cpp`, and continue collecting shaders across later game regions.
+   - Streaming repacker for all 18 `.tab`/`.arc` archives from legal user dumps for compact SD card installs.

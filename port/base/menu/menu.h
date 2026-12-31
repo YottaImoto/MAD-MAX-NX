@@ -12,7 +12,7 @@ typedef struct {
     Words name;
 } Choice;
 
-typedef enum { PAGE_PICTURE, PAGE_CONTROLS, PAGES } Page;
+typedef enum { PAGE_PICTURE, PAGE_CONTROLS, PAGE_TROPHIES, PAGE_MENU, PAGES } Page;
 
 typedef struct {
     Page page;

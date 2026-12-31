@@ -318,8 +318,6 @@ void render_dispatch(const GpuState *state, const u32 *groups, u64 arguments) {
                 gcn_buffer_desc src = {};
                 gcn_decode_buffer(words, &src);
                 if (src.size_bytes == dst.size_bytes && src.size_bytes >= 16) {
-                    static u32 c338_copy;
-                    if (c338_copy++ < 6) say("cs338_copy#%u: to=%#llx from=%#llx size=%llu", c338_copy, dst.base_address, src.base_address, dst.size_bytes);
                     if (images_copy(dst.base_address, src.base_address, dst.size_bytes)) return;
                     meta_copy(dst.base_address, src.base_address, dst.size_bytes);
                     break;
@@ -331,12 +329,8 @@ void render_dispatch(const GpuState *state, const u32 *groups, u64 arguments) {
                         if (val == 0xfffffff0u || val == 0xf0u) {
                             meta_register(dst.base_address);
                             meta_clear(dst.base_address, dst.size_bytes, val);
-                            static u32 c338_htile;
-                            if (c338_htile++ < 10) say("cs338_htile_skip#%u: to=%#llx size=%llu val=%#x", c338_htile, dst.base_address, dst.size_bytes, val);
                             return;
                         }
-                        static u32 c338_fill;
-                        if (c338_fill++ < 10) say("cs338_fill#%u: to=%#llx size=%llu val=%#x", c338_fill, dst.base_address, dst.size_bytes, val);
                     }
                     break;
                 }

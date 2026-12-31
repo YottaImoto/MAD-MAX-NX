@@ -260,17 +260,6 @@ void state_set(const AmdGpu::Regs &registers, const Pass &pass) {
     state.restart_index = state.restart ? registers.primitive_restart_index : 0;
     blend_set(state, registers, pass);
     depth_set(state, registers, pass);
-    static u32 diag_draws;
-    if (diag_draws < 12) {
-        ++diag_draws;
-        say("state#%u: pass %ux%u view=(%.0f,%.0f %.0fx%.0f z=%.2f..%.2f flip=%u) sc=(%u,%u %ux%u) raw=(scr=%d,%d win=%u,%u gen=%u,%u) mask=%#x prim=%u cull=%u depth=%u",
-            diag_draws, pass.width, pass.height, view.x, view.y, view.width, view.height, view.near, view.far, state.upside_down,
-            state.scissor.x, state.scissor.y, state.scissor.width, state.scissor.height,
-            registers.screen_scissor.bottom_right_x, registers.screen_scissor.bottom_right_y,
-            registers.window_scissor.bottom_right_x, registers.window_scissor.bottom_right_y,
-            registers.generic_scissor.bottom_right_x, registers.generic_scissor.bottom_right_y,
-            state.writes.masks, (u32)registers.primitive_type, (u32)state.raster.cullMode, (u32)state.depth.depthTestEnable);
-    }
     if (state_known && !memcmp(&state, &last, sizeof state)) return void(++states_kept);
     bool all = !state_known;
     u32 changed = 0;

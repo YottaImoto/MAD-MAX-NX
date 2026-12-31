@@ -1,3 +1,4 @@
+#include "../menu/trophies.h"
 #include "runtime.h"
 
 #include <stdio.h>
@@ -123,6 +124,15 @@ i32 IMPORT(sceSslInit)(u64 size) { return 1; }
 i32 IMPORT(sceNpWebApiInitialize)(i32 http, u64 size) { return 1; }
 i32 IMPORT(sceNpTrophyCreateContext)(i32 *out) { return *out = 1, 0; }
 i32 IMPORT(sceNpTrophyCreateHandle)(i32 *out) { return *out = 1, 0; }
+i32 IMPORT(sceNpTrophyRegisterContext)(i32 ctx, i32 handle, u64 options) {
+    (void)ctx; (void)handle; (void)options;
+    trophies_init();
+    return 0;
+}
+i32 IMPORT(sceNpTrophyUnlockTrophy)(i32 ctx, i32 handle, i32 trophy_id, i32 *platinum_id) {
+    (void)ctx; (void)handle;
+    return trophies_unlock(trophy_id, platinum_id);
+}
 i32 IMPORT(socket)(i32 family, i32 type, i32 protocol) { return *guest_error() = GUEST_ENETDOWN, -1; }
 
 i32 IMPORT(sceMouseInit)(void) { return 0; }

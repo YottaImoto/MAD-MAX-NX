@@ -146,10 +146,6 @@ bool targets_search(const AmdGpu::Regs &registers, Pass &pass) {
                 pass.depth.clear = meta_take(eff, sl);
                 image->htile = eff;
                 if (sl < Image::MAX_HTILES) image->htiles[sl] = eff;
-                if (image->surface.width >= 1000 && image->surface.width == image->surface.height) {
-                    static u32 sc_log;
-                    if (sc_log++ < 12) say("shadow_clear#%u: slice=%u ha=%#llx eff=%#llx clear=%d z=%.2f", sc_log, sl, ha, eff, (int)pass.depth.clear, registers.depth_clear);
-                }
             }
             pass.depth.clear |= registers.depth_render_control.depth_clear_enable && registers.depth_control.depth_enable && pass.depth_write;
             image->empty = registers.depth_clear;
@@ -158,14 +154,9 @@ bool targets_search(const AmdGpu::Regs &registers, Pass &pass) {
             any = true;
         }
     }
-    if (pass.colors[0].image && pass.colors[0].image->sharp_screen) {
-        if (!pass.depth.image) {
-            pass.width = SCREEN_WIDTH;
-            pass.height = SCREEN_HEIGHT;
-        } else {
-            static u32 sd_log;
-            if (sd_log++ < 8) say("sharp_screen_depth#%u: color=%#llx depth=%#llx (%ux%u) stencil=%d", sd_log, pass.colors[0].image->address, pass.depth.image->address, pass.depth.image->surface.width, pass.depth.image->surface.height, (int)pass.stencil);
-        }
+    if (pass.colors[0].image && pass.colors[0].image->sharp_screen && !pass.depth.image) {
+        pass.width = SCREEN_WIDTH;
+        pass.height = SCREEN_HEIGHT;
     }
     return any;
 }

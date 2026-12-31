@@ -775,10 +775,6 @@ u32 image_view(const Place &place, const u32 *words, const gcn_image_binding &bi
     wanted.levels = binding.is_storage || binding.num_bindings > 1 ? 1 : std::min<u32>(about.NumViewLevels(binding.is_array), levels - wanted.level);
     wanted.layer = image->surface.volume ? 0 : std::min((u32)about.base_array, image->surface.layers - 1);
     wanted.layers = cube ? FACES : wanted.type == DkImageType_2DArray ? std::min<u32>(about.NumViewLayers(binding.is_array), image->surface.layers - wanted.layer) : 1;
-    if (wanted.type == DkImageType_2DArray && image->is_depth) {
-        static u32 sv_log;
-        if (sv_log++ < 8) say("shadow_view#%u: at=%#llx %ux%u img_layers=%u base=%u req=%u view_layers=%u", sv_log, image->address, image->surface.width, image->surface.height, image->surface.layers, (u32)about.base_array, (u32)about.NumViewLayers(binding.is_array), wanted.layers);
-    }
     wanted.storage = binding.is_storage;
     if (wanted.storage && wanted.format == DkImageFormat_RGBA8_Unorm_sRGB) wanted.format = DkImageFormat_RGBA8_Unorm;
     auto select = about.DstSelect();
@@ -854,10 +850,6 @@ Image *image_depth(const AmdGpu::Regs &registers, u32 width, u32 height) {
         image = find(depth.DepthAddress(), surface, format, true, false, WRITE).image;
     }
     if (made != before && surface.layers > 1) image->empty = registers.depth_clear, layers_empty(image);
-    if (surface.width >= 1000 && surface.width == surface.height) {
-        static u32 sd_log;
-        if (sd_log++ < 12) say("shadow_depth#%u: at=%#llx %ux%u slice=%u layers=%u htile=%#llx", sd_log, depth.DepthAddress(), surface.width, surface.height, registers.depth_view.slice_start, image->surface.layers, registers.depth_htile_data_base.GetAddress());
-    }
     image->used = frame_number;
     if (stencil) stencil_place(image, depth.StencilAddress());
     return image;

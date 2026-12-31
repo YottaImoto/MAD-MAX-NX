@@ -16,6 +16,9 @@ for p in eff_ frag_ guif_ guix_ io_; do
   cp -f "$GEN/${p}image.bin" "$OUT/inside/${p}image.bin"
 done
 cp -f "$WORK/shader-pack-out/shaders.bin" "$OUT/inside/shaders.bin"
+if [ -f "$PORT/games/madmax/assets/joycon_pack.bin" ]; then
+  cp -f "$PORT/games/madmax/assets/joycon_pack.bin" "$OUT/inside/joycon_pack.bin"
+fi
 
 echo "=== Converting icon0.png -> icon.jpg (256x256) ==="
 if [ ! -f "$OUT/icon.jpg" ]; then

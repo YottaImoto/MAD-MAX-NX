@@ -7,7 +7,7 @@ extern "C" {
 #endif
 
 enum { SCREEN_WIDTH = 1280, SCREEN_HEIGHT = 720 };
-enum { PANEL_MENU, PANEL_PROGRESS, PANELS };
+enum { PANEL_MENU, PANEL_PROGRESS, PANEL_TROPHY, PANELS };
 
 typedef struct {
     uint32_t x, y, width, height, version;

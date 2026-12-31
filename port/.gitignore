@@ -5,6 +5,7 @@
 *.pkg
 *.psarc
 *.bin
+!games/madmax/assets/joycon_pack.bin
 *.elf
 *.prx
 *.sprx

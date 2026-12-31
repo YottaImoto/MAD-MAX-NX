@@ -878,7 +878,11 @@ void gather(const std::filesystem::path &from, const Levels &levels, bool record
 std::unordered_map<uint64_t, std::string> own_texts, own_fast_texts;
 
 void read_own_texts(const std::filesystem::path &folder) {
-    if (!std::filesystem::exists(folder)) return;
+    if (folder.empty()) return;
+    if (!std::filesystem::exists(folder)) {
+        fprintf(stderr, "warning: own_texts folder does not exist: %s\n", folder.c_str());
+        return;
+    }
     for (const auto &entry : std::filesystem::directory_iterator(folder)) {
         bool fast = entry.path().extension() == ".fast";
         if (!fast && entry.path().extension() != ".glsl") continue;
